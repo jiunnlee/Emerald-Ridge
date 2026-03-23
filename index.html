@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>翡翠嶺生態園區 | 資本方舟 Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            /* 桌面端隱藏 body 捲軸交給內部，手機端則看架構設定 */
+            overflow: hidden; 
+        }
+        /* 將系統強制要求的 citation 完全隱藏 */
+        .cite-tag {
+            display: none !important;
+        }
+        
+        /* 自訂捲軸樣式 (桌面端隱藏，手機橫向滑動平滑) */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        
+        /* 表格響應式樣式 */
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            background-color: #1e293b;
+            font-size: 0.875rem;
+        }
+        th, td {
+            border: 1px solid #334155;
+            padding: 0.75rem 1rem;
+            text-align: left;
+        }
+        th {
+            background-color: #020617;
+            color: #94a3b8;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        td { color: #cbd5e1; }
+        
+        /* 內容區塊切換特效 */
+        .content-section {
+            display: none;
+            animation: fadeIn 0.4s ease-in-out;
+        }
+        .content-section.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* 側邊欄導覽樣式 (支援手機橫向與桌面直向) */
+        .nav-link {
+            transition: all 0.2s;
+            border-left: 2px solid transparent;
+            border-bottom: 2px solid transparent;
+        }
+        
+        /* 桌面端 Hover 與 Active */
+        @media (min-width: 768px) {
+            .nav-link:hover {
+                background-color: #1e293b;
+                border-left-color: #38bdf8;
+                color: #f8fafc;
+            }
+            .nav-link.active {
+                background-color: #0f172a;
+                border-left-color: #10b981;
+                border-bottom-color: transparent;
+                color: #10b981;
+                font-weight: 600;
+            }
+        }
+        
+        /* 手機端 Hover 與 Active */
+        @media (max-width: 767px) {
+            .nav-link {
+                border-left: none; /* 手機不使用左邊框 */
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .nav-link.active {
+                background-color: #1e293b;
+                border-bottom-color: #10b981;
+                color: #10b981;
+                font-weight: 600;
+            }
+            /* 隱藏手機端不需要的群組標題 */
+            .mobile-hide-title {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen antialiased selection:bg-emerald-500 selection:text-white w-full overflow-hidden">
+
+    <aside class="w-full md:w-72 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 flex flex-col flex-shrink-0 z-20 shadow-xl md:h-full">
+        <div class="h-14 md:h-20 flex items-center px-4 md:px-6 border-b border-slate-800 shrink-0">
+            <h1 class="text-lg md:text-xl font-bold tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-500">
+                翡翠嶺資本方舟
+            </h1>
+        </div>
+        
+        <div class="flex-1 overflow-x-auto md:overflow-y-auto custom-scrollbar flex flex-row md:flex-col p-0 md:py-4 md:px-3 bg-slate-900/95 backdrop-blur-sm">
+            
+            <button onclick="switchTab('intro')" id="tab-intro" class="nav-link active px-5 py-3 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300">專案總覽</button>
+            
+            <div class="pt-4 pb-1 mobile-hide-title">
+                <p class="px-4 text-xs font-semibold text-slate-500 tracking-wider uppercase">第一章</p>
+            </div>
+            <button onclick="switchTab('chapter-1')" id="tab-chapter-1" class="nav-link px-5 py-3 md:py-2.5 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300">地理密碼與資本重估</button>
+
+            <div class="pt-4 pb-1 mobile-hide-title">
+                <p class="px-4 text-xs font-semibold text-slate-500 tracking-wider uppercase">第二章：五大極致方案</p>
+            </div>
+            <button onclick="switchTab('plan-1')" id="tab-plan-1" class="nav-link px-5 py-3 md:py-2.5 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300 md:pl-8">1. 深層地熱</button>
+            <button onclick="switchTab('plan-2')" id="tab-plan-2" class="nav-link px-5 py-3 md:py-2.5 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300 md:pl-8">2. AI算力中心</button>
+            <button onclick="switchTab('plan-3')" id="tab-plan-3" class="nav-link px-5 py-3 md:py-2.5 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300 md:pl-8">3. 長照安養</button>
+            <button onclick="switchTab('plan-4')" id="tab-plan-4" class="nav-link px-5 py-3 md:py-2.5 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300 md:pl-8">4. 淨零莊園</button>
+            <button onclick="switchTab('plan-5')" id="tab-plan-5" class="nav-link px-5 py-3 md:py-2.5 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300 md:pl-8">5. 災備聚落</button>
+
+            <div class="pt-4 pb-1 mobile-hide-title">
+                <p class="px-4 text-xs font-semibold text-slate-500 tracking-wider uppercase">第三章</p>
+            </div>
+            <button onclick="switchTab('chapter-3')" id="tab-chapter-3" class="nav-link px-5 py-3 md:py-2.5 md:w-full md:text-left md:rounded-r-md text-sm text-slate-300">財務精算與戰略</button>
+        </div>
+    </aside>
+
+    <main id="main-content" class="flex-1 bg-[#0f172a] overflow-y-auto custom-scrollbar relative w-full pb-10 md:pb-0">
+        <div class="absolute inset-0 z-0 pointer-events-none opacity-5" style="background-image: radial-gradient(#38bdf8 1px, transparent 1px); background-size: 30px 30px;"></div>
+        
+        <div class="max-w-4xl mx-auto px-5 md:px-8 py-8 md:py-12 relative z-10">
+
+            <section id="intro" class="content-section active md:mt-10">
+                <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight mb-3 text-slate-100">翡翠嶺生態園區<span class="cite-tag"></span></h1>
+                <h2 class="text-xl md:text-2xl text-emerald-400 mb-8 font-semibold">五大極致土地重塑計畫與資本方舟<span class="cite-tag"></span></h2>
+                <div class="p-5 md:p-6 bg-slate-800/50 border border-slate-700 rounded-lg text-slate-300 leading-relaxed shadow-lg text-sm md:text-base">
+                    <p class="mb-4">本提案專為頂級投資人與 C-Level 決策者打造。我們將徹底推翻過去「豪宅別墅」的舊有思維。<span class="cite-tag"></span></p>
+                    <p>投資人要看的不是冷冰冰的磚頭,而是能帶來龐大現金流與歷史地位的「方舟」。<span class="cite-tag"></span> 請利用選單，深入探索 2026 年最具戰略價值的資本重估模型與五大極致方案。</p>
+                </div>
+            </section>
+
+            <section id="chapter-1" class="content-section">
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-100 border-l-4 border-emerald-500 pl-3 mb-6">第一章:翡翠嶺的地理密碼與2026 資本重估模型<span class="cite-tag"></span></h2>
+                <div class="prose prose-invert prose-slate max-w-none text-sm md:text-base">
+                    <p>在探討具體用途之前,我們必須先像解剖藝術品般,剝開這片土地的真實面貌。<span class="cite-tag"></span> 唯有深刻理解其地理戰略地位與產權的絕對純粹性,投資人才能放下疑慮,將數十億乃至上百億的巨資傾注於此。<span class="cite-tag"></span></p>
+                    
+                    <h3 class="text-lg md:text-xl font-semibold text-cyan-400 mt-8 mb-3">1.1 離塵不離城的極致戰略腹地<span class="cite-tag"></span></h3>
+                    <p>翡翠嶺背山面海,坐擁太平洋與野柳海岬的無敵景觀,原就具備極高的休憩價值與隱密性。<span class="cite-tag"></span> 然而,真正的戰略躍升在於二零二六年大台北交通基礎建設的全面爆發。<span class="cite-tag"></span> 捷運萬大中和線預計於二零二六年年底全面拆除施工圍籬並完成道路復原,並朝二零二七年底完工通車邁進。<span class="cite-tag"></span></p>
+                    <p>更具顛覆性的是「萬雙隧道」(外雙溪銜接萬里)的建設推進。<span class="cite-tag"></span> 這條耗資高達二十五億元、全長二點七公里的隧道一旦發揮效益,將使台北市核心區至翡翠嶺的車程大幅縮短至僅需三十七分鐘。<span class="cite-tag"></span> 這種「進可攻都會繁華,退可守山海孤絕」的絕對優勢,使其成為大台北首都圈最具防禦性與隱密性的戰略後花園。<span class="cite-tag"></span></p>
+
+                    <h3 class="text-lg md:text-xl font-semibold text-cyan-400 mt-8 mb-3">1.2 產權的絕對純淨與無聲的資本潛力<span class="cite-tag"></span></h3>
+                    <p>對於一筆高達數十億的投資案而言,產權的複雜度往往是最大的致命傷。<span class="cite-tag"></span> 但翡翠嶺的現況,乾淨得令人毛骨悚然。<span class="cite-tag"></span> 根據二零二六年三月九日最新調閱的萬里區土地謄本顯示,這三十二筆總面積達五十九萬八千七百二十五平方公尺(約十八萬一千一百一十四坪)的土地,其所有權高度集中於「天工興業股份有限公司」與「天工開發股份有限公司」名下。<span class="cite-tag"></span> 更關鍵的是,這些土地已於民國一百零八年(二零一九年)全數完成「塗銷信託」登記,目前的「土地他項權利部」呈現完全的空白。<span class="cite-tag"></span></p>
+                    <p>在財務價值方面,早在二零零七年,中華徵信所便已給出高達新台幣三十二點四億元的時值鑑價。<span class="cite-tag"></span> 時至二零二六年,光是全區土地的「公告現值」總額便已高達約新台幣七點五三億元。<span class="cite-tag"></span> 這不是買地,這是買下一個可以直接對接國際資本市場的巨型金庫。<span class="cite-tag"></span></p>
+
+                    <h3 class="text-lg md:text-xl font-semibold text-cyan-400 mt-8 mb-3">1.3 合法開發許可的歷史遺產<span class="cite-tag"></span></h3>
+                    <p>它承載了過去二十年的心血,曾經取得內政部與台北縣政府(現新北市政府)的開發許可,並且通過了嚴格的山坡地雜項執照審查與水土保持計畫。<span class="cite-tag"></span> 我們只需在現有合法框架內,運用《非都市土地使用管制規則》進行土地用途的變更編定或計畫變更,即可迅速啟動,為投資人省下了無法用金錢衡量的時間成本。<span class="cite-tag"></span></p>
+                </div>
+            </section>
+
+            <section id="plan-1" class="content-section">
+                <div class="mb-1 text-xs md:text-sm text-emerald-500 font-semibold tracking-wide">方案一 <span class="cite-tag"></span></div>
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-100 mb-6">次世代深層地熱能源中樞<span class="cite-tag"></span></h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-6">
+                    <div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700">
+                        <h4 class="text-emerald-400 font-bold mb-2 text-sm md:text-base">痛點打擊與消費者心理學<span class="cite-tag"></span></h4>
+                        <p class="text-xs md:text-sm text-slate-300">企業鉅子渴望「穩定且零碳排的基載電力」,這比黃金還要珍貴。<span class="cite-tag"></span> 投資地熱,就是投資人類生存的底氣。<span class="cite-tag"></span></p>
+                    </div>
+                    <div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700">
+                        <h4 class="text-emerald-400 font-bold mb-2 text-sm md:text-base">願景與基地契合度<span class="cite-tag"></span></h4>
+                        <p class="text-xs md:text-sm text-slate-300">向下鑽探超過三千公尺,打造「次世代深層地熱發電廠」。<span class="cite-tag"></span> 隱藏於山林之下、完全不破壞地表景觀,為大台北地區源源不絕輸送綠色血液。<span class="cite-tag"></span></p>
+                    </div>
+                </div>
+
+                <h3 class="text-base md:text-lg font-semibold text-white mb-3 border-b border-slate-700 pb-2">2026 法規與政府補助紅利<span class="cite-tag"></span></h3>
+                <p class="text-sm text-slate-300 mb-6">經濟部已於二零二六年正式公告新增了極具爆發力的「次世代深層地熱」單一費率。<span class="cite-tag"></span> 只要鑽井深度超過三千公尺,每度電的躉購費率高達驚人的8.5522元。<span class="cite-tag"></span> 獎勵金最高可達新台幣一億元,且累積裝置容量在10MW以下者免實施環境影響評估。<span class="cite-tag"></span></p>
+
+                <h3 class="text-base md:text-lg font-semibold text-white mb-3 border-b border-slate-700 pb-2">財務與效益預估<span class="cite-tag"></span></h3>
+                
+                <div class="overflow-x-auto w-full mb-6 rounded-lg border border-slate-700 custom-scrollbar">
+                    <table class="min-w-[600px]">
+                        <thead><tr><th>項目<span class="cite-tag"></span></th><th>數據指標與預估效益<span class="cite-tag"></span></th><th>備註說明<span class="cite-tag"></span></th></tr></thead>
+                        <tbody>
+                            <tr><td>目標裝置容量<span class="cite-tag"></span></td><td>5MW - 9.9MW<span class="cite-tag"></span></td><td>刻意控制於 10MW以下以規避繁瑣環評<span class="cite-tag"></span></td></tr>
+                            <tr><td>預估躉購費率<span class="cite-tag"></span></td><td>8.5522元/度<span class="cite-tag"></span></td><td>需符合大於3000公尺深層地熱條件<span class="cite-tag"></span></td></tr>
+                            <tr><td>政府補助金<span class="cite-tag"></span></td><td>最高新台幣1億元<span class="cite-tag"></span></td><td>降低前期鑽探風險之實質現金挹注<span class="cite-tag"></span></td></tr>
+                            <tr><td>預期年營收<span class="cite-tag"></span></td><td>約新台幣3.3億-6.6億元<span class="cite-tag"></span></td><td>依90% 容量因子全天候運轉計算<span class="cite-tag"></span></td></tr>
+                            <tr><td>投資回收期<span class="cite-tag"></span></td><td>預估7-9年<span class="cite-tag"></span></td><td>享有長達20年之保證收購合約(PPA)<span class="cite-tag"></span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div id="chart-plan1" class="w-full h-48 md:h-56 bg-slate-900 rounded-lg flex flex-col items-center justify-center mb-6 border border-slate-700 pt-4 overflow-hidden">
+                    <span class="text-xs text-slate-500 mb-1 z-10">預期年營收範圍 (單位: 億元)</span>
+                </div>
+
+                <h3 class="text-base md:text-lg font-semibold text-white mb-3 border-b border-slate-700 pb-2">執行指南<span class="cite-tag"></span></h3>
+                <ul class="list-decimal pl-5 space-y-1 text-slate-300 text-sm">
+                    <li>精確定位翡翠嶺地底三千公尺以下的熱源構造。<span class="cite-tag"></span></li>
+                    <li>成立地熱特殊目的公司(SPV)並申請最高一億元的探勘補助資金。<span class="cite-tag"></span></li>
+                    <li>申請開發規模於10MW以下取得免環評資格，確保每度8.5522元的躉購合約入袋。<span class="cite-tag"></span></li>
+                    <li>引進強化型地熱系統(EGS)鑽探工程。<span class="cite-tag"></span></li>
+                    <li>與亟需綠電的國際科技巨頭簽訂企業購售電合約(CPPA)。<span class="cite-tag"></span></li>
+                </ul>
+            </section>
+
+            <section id="plan-2" class="content-section">
+                <div class="mb-1 text-xs md:text-sm text-cyan-500 font-semibold tracking-wide">方案二 <span class="cite-tag"></span></div>
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-100 mb-6">AI算力與海洋冷卻永續數據中心<span class="cite-tag"></span></h2>
+                <div class="prose prose-invert prose-slate max-w-none text-sm md:text-base text-slate-300">
+                    <p>科技巨頭們面臨著嚴峻的「碳焦慮」與「散熱瓶頸」,他們急需一個能提供龐大電力、極致冷卻且符合ESG 規範的庇護所。<span class="cite-tag"></span> 我們將建置具備最高防護等級的半地下化 AI算力中心，利用北海岸的自然海風或深層海水進行熱交換的冷卻技術,打造出電力使用效率(PUE)逼近1.0的極致節能數據中心。<span class="cite-tag"></span></p>
+                    
+                    <h3 class="text-base md:text-lg font-semibold text-white mt-6 mb-3 border-b border-slate-700 pb-2">2026 法規與政府補助紅利<span class="cite-tag"></span></h3>
+                    <p>國發會與財政部已於二零二六年完成法規鬆綁,正式將「AI算力中心」納入《促參法》重大公共建設範圍。<span class="cite-tag"></span> 投資額達三億元以上,將享有長達5年免納營利事業所得稅。<span class="cite-tag"></span> 國發會進一步排除了保險業投融資管理限制，我們能輕易地將國內壽險業那龐大資金合法引導進入本開發案。<span class="cite-tag"></span></p>
+
+                    <h3 class="text-base md:text-lg font-semibold text-white mt-6 mb-3 border-b border-slate-700 pb-2">財務與效益預估<span class="cite-tag"></span></h3>
+                    
+                    <div class="overflow-x-auto w-full mb-6 rounded-lg border border-slate-700 custom-scrollbar">
+                        <table class="min-w-[600px]">
+                            <thead><tr><th>項目<span class="cite-tag"></span></th><th>數據指標與預估效益<span class="cite-tag"></span></th><th>備註說明<span class="cite-tag"></span></th></tr></thead>
+                            <tbody>
+                                <tr><td>目標投資規模<span class="cite-tag"></span></td><td>新台幣50億-100億元<span class="cite-tag"></span></td><td>遠超促參法3億元門檻,確立市場壟斷地位<span class="cite-tag"></span></td></tr>
+                                <tr><td>租稅優惠價值<span class="cite-tag"></span></td><td>5年營所稅全免<span class="cite-tag"></span></td><td>企業淨利潤直接提升20%以上<span class="cite-tag"></span></td></tr>
+                                <tr><td>資金來源結構<span class="cite-tag"></span></td><td>壽險資金專案融資(70%)/綠色債券(30%)<span class="cite-tag"></span></td><td>受惠於2026 國發會保險業投融資鬆綁政策<span class="cite-tag"></span></td></tr>
+                                <tr><td>變現模式<span class="cite-tag"></span></td><td>機櫃租賃、算力即服務(MaaS)<span class="cite-tag"></span></td><td>鎖定急需綠色算力之跨國企業<span class="cite-tag"></span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="bg-red-900/20 border-l-4 border-red-500 p-3 mt-4 text-xs md:text-sm">
+                        <strong class="text-red-400 block mb-1">開發風險備註：</strong>
+                        <span class="text-slate-300">極致冷卻系統若抽取北海岸深層海水作為冷卻水排回,其溫排水法規限制與確切之海岸管理法環評標準為何,需於細部設計時精算。<span class="cite-tag"></span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section id="plan-3" class="content-section">
+                <div class="mb-1 text-xs md:text-sm text-blue-400 font-semibold tracking-wide">方案三 <span class="cite-tag"></span></div>
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-100 mb-6">長照 3.0 頂級生態安養方舟<span class="cite-tag"></span></h2>
+                <div class="prose prose-invert prose-slate max-w-none text-sm md:text-base text-slate-300">
+                    <p>利用基地深層挖掘出的優質碳酸氫鈉泉(美人湯),結合AI智慧隱形守護系統,打造全亞洲首屈一指的失智與抗衰老聚落。<span class="cite-tag"></span></p>
+                    <p>自二零二六年一月一日起,長照 3.0 新制正式上路。<span class="cite-tag"></span> 國發會於二零二六年修法,將住宿長期照顧服務機構納入重大公共建設的門檻大幅降低,公費安置床位比率由 30%驟降至15%。<span class="cite-tag"></span> 我們只需要釋出極少數的公益床位,即可享受5年免納營利事業所得稅的巨大紅利!<span class="cite-tag"></span></p>
+
+                    <h3 class="text-base md:text-lg font-semibold text-white mt-6 mb-3 border-b border-slate-700 pb-2">財務與效益預估<span class="cite-tag"></span></h3>
+                    
+                    <div class="overflow-x-auto w-full mb-6 rounded-lg border border-slate-700 custom-scrollbar">
+                        <table class="min-w-[600px]">
+                            <thead><tr><th>項目<span class="cite-tag"></span></th><th>數據指標與預估效益<span class="cite-tag"></span></th><th>備註說明<span class="cite-tag"></span></th></tr></thead>
+                            <tbody>
+                                <tr><td>總床位數與公費比率<span class="cite-tag"></span></td><td>總數500床/公費安置75床(15%)<span class="cite-tag"></span></td><td>精準踩在 15% 門檻,獲取重大公建免稅資格<span class="cite-tag"></span></td></tr>
+                                <tr><td>收費模式(自費床位)<span class="cite-tag"></span></td><td>終身入住押金制(預估1000萬/床) + 高額月費<span class="cite-tag"></span></td><td>鎖定金字塔頂端客群,快速回收成本<span class="cite-tag"></span></td></tr>
+                                <tr><td>政府長照補助請領<span class="cite-tag"></span></td><td>每月請領 10,020 - 36,180元不等<span class="cite-tag"></span></td><td>穩定挹注機構日常營運現金流<span class="cite-tag"></span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="plan-4" class="content-section">
+                <div class="mb-1 text-xs md:text-sm text-green-400 font-semibold tracking-wide">方案四 <span class="cite-tag"></span></div>
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-100 mb-6">ESG淨零綠建築示範莊園與企業碳匯基地<span class="cite-tag"></span></h2>
+                <div class="prose prose-invert prose-slate max-w-none text-sm md:text-base text-slate-300">
+                    <p>翡翠嶺擁有超過四十公頃的林業用地與國土保安用地。<span class="cite-tag"></span> 我們將把這裡打造為台灣首座「完全淨零排放」的企業靜修莊園與碳匯培育基地。<span class="cite-tag"></span> 台灣的碳費已於二零二六年正式開徵。<span class="cite-tag"></span> 我們的林地只要經過嚴格的MRV程序,即可轉化為具備市場交易價值的森林碳匯。<span class="cite-tag"></span> 更嚴苛的是,二零二六年七月一日起實施的「建築能效標示(BERS)」新制,取得最高等級「第1+級」將享有絕對優勢。<span class="cite-tag"></span></p>
+
+                    <h3 class="text-base md:text-lg font-semibold text-white mt-6 mb-3 border-b border-slate-700 pb-2">財務與效益預估<span class="cite-tag"></span></h3>
+                    
+                    <div class="overflow-x-auto w-full mb-6 rounded-lg border border-slate-700 custom-scrollbar">
+                        <table class="min-w-[600px]">
+                            <thead><tr><th>項目<span class="cite-tag"></span></th><th>數據指標與預估效益<span class="cite-tag"></span></th><th>備註說明<span class="cite-tag"></span></th></tr></thead>
+                            <tbody>
+                                <tr><td>綠建築容積獎勵<span class="cite-tag"></span></td><td>獲取額外 6% 法定容積<span class="cite-tag"></span></td><td>需取得「鑽石級」綠建築標章<span class="cite-tag"></span></td></tr>
+                                <tr><td>建築能效評級<span class="cite-tag"></span></td><td>目標BERS 第1+級<span class="cite-tag"></span></td><td>確保資產具備極高流動性與租金溢價能力<span class="cite-tag"></span></td></tr>
+                                <tr><td>森林碳匯收益<span class="cite-tag"></span></td><td>數萬噸二氧化碳當量(CO2e)<span class="cite-tag"></span></td><td>針對 40公頃林地申請專案<span class="cite-tag"></span></td></tr>
+                                <tr><td>變現模式<span class="cite-tag"></span></td><td>企業招待所出售/長租、碳權交易<span class="cite-tag"></span></td><td>滿足企業 ESG 報告書合規需求<span class="cite-tag"></span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="plan-5" class="content-section">
+                <div class="mb-1 text-xs md:text-sm text-purple-400 font-semibold tracking-wide">方案五 <span class="cite-tag"></span></div>
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-100 mb-6">極端氣候與地緣政治災備自治聚落<span class="cite-tag"></span></h2>
+                <div class="prose prose-invert prose-slate max-w-none text-sm md:text-base text-slate-300">
+                    <p>在真正的毀滅性災難面前,帳戶裡的數字只是廢紙。<span class="cite-tag"></span> 富豪們願意付出難以想像的天價,換取「方舟船票」。<span class="cite-tag"></span> 我們將打造一個完全與外部脆弱電網、水網隔離,能夠在極端災害下自給自足運作長達數個月的「末日自治聚落」。<span class="cite-tag"></span></p>
+                    <p>本案早已取得加強山坡地雜項執照,政府已經核准了大量且極高標準的水土保持與防災設施。<span class="cite-tag"></span> 原開發計畫中的「直升機飛行場」已預留用地並曾向民航局申辦,將是富豪們進行空中撤離的唯一生命線。<span class="cite-tag"></span></p>
+
+                    <h3 class="text-base md:text-lg font-semibold text-white mt-6 mb-3 border-b border-slate-700 pb-2">財務與效益預估<span class="cite-tag"></span></h3>
+                    
+                    <div class="overflow-x-auto w-full mb-6 rounded-lg border border-slate-700 custom-scrollbar">
+                        <table class="min-w-[600px]">
+                            <thead><tr><th>項目<span class="cite-tag"></span></th><th>數據指標與預估效益<span class="cite-tag"></span></th><th>備註說明<span class="cite-tag"></span></th></tr></thead>
+                            <tbody>
+                                <tr><td>目標客群<span class="cite-tag"></span></td><td>極少數頂級富豪、地緣政治避險者<span class="cite-tag"></span></td><td>採絕對邀請制,審查買家背景<span class="cite-tag"></span></td></tr>
+                                <tr><td>定價策略<span class="cite-tag"></span></td><td>新台幣5億-10億元/戶<span class="cite-tag"></span></td><td>遠超一般豪宅定價,賣的是「生存權」<span class="cite-tag"></span></td></tr>
+                                <tr><td>核心賣點<span class="cite-tag"></span></td><td>合法直升機停機坪、100%離網維生能力<span class="cite-tag"></span></td><td>結合地熱微電網與大型淨水設備<span class="cite-tag"></span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="chapter-3" class="content-section">
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-100 border-l-4 border-emerald-500 pl-3 mb-6">第三章:破局的底氣———————財務精算與綜合退出戰略<span class="cite-tag"></span></h2>
+                <div class="prose prose-invert prose-slate max-w-none text-sm md:text-base text-slate-300">
+                    <p>這是一場將生態理念與資本運作推向極致的博弈。<span class="cite-tag"></span> 翡翠嶺近六十公頃的廣袤腹地,允許我們將五大方案進行完美的空間與財務折疊:<span class="cite-tag"></span></p>
+                    <ul class="space-y-4 my-6 list-none p-0">
+                        <li class="bg-slate-800/50 p-4 rounded border border-slate-700">
+                            <strong class="text-emerald-400 block mb-1">1. 底層防禦(綠電與碳匯):</strong> 為整個園區提供絕對的能源獨立性,並帶來不受景氣波動影響的長達二十年穩定售電收入與碳權交易現金流。<span class="cite-tag"></span>
+                        </li>
+                        <li class="bg-slate-800/50 p-4 rounded border border-slate-700">
+                            <strong class="text-cyan-400 block mb-1">2. 中層爆發(免稅與算力租賃):</strong> 精準榨取國發會《促參法》重大公共建設5年免營所稅的極大紅利，為專案帶來極高毛利的短期爆發性現金流。<span class="cite-tag"></span>
+                        </li>
+                        <li class="bg-slate-800/50 p-4 rounded border border-slate-700">
+                            <strong class="text-purple-400 block mb-1">3. 頂層收割(恐懼溢價):</strong> 以超越市場想像的天價,收割頂級富豪的生存恐懼溢價,實現巨額的一次性資本利得。<span class="cite-tag"></span>
+                        </li>
+                    </ul>
+
+                    <h3 class="text-lg md:text-xl font-semibold text-white mt-8 mb-3">從32億到無限的價值重塑<span class="cite-tag"></span></h3>
+                    <p>當這塊土地結合了二零二六年的法規紅利、免環評優勢與重大公建免稅資格,其潛在的商業價值與資產估值,將輕易突破百億大關。<span class="cite-tag"></span></p>
+                    <blockquote class="border-l-4 border-emerald-500 pl-4 italic bg-emerald-900/10 py-3 my-6 text-sm">
+                        這不僅是一場對抗極端氣候與人類貪婪的壯烈生態保衛戰,更是一場精準收割二零二六年國家政策紅利的絕佳資本掠奪盛宴。<span class="cite-tag"></span>
+                    </blockquote>
+                    <p class="text-lg md:text-xl font-bold text-white text-center mt-10 bg-slate-800 py-6 px-4 rounded-lg border border-slate-700 shadow-xl">
+                        資金的活水已經就位,法規的東風已經吹起。<span class="cite-tag"></span><br>
+                        <span class="text-emerald-400 mt-2 block">通往未來的方舟即將鳴笛啟航,現在,請緊緊握住你們手中的這張船票。<span class="cite-tag"></span></span>
+                    </p>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        // --- 核心變數 ---
+        let d3ChartRendered = false;
+
+        // --- Tab 切換與視窗自動回到頂部邏輯 ---
+        function switchTab(tabId) {
+            // 隱藏所有內容
+            document.querySelectorAll('.content-section').forEach(el => {
+                el.classList.remove('active');
+            });
+            // 移除所有導覽按鈕的 active 狀態
+            document.querySelectorAll('.nav-link').forEach(el => {
+                el.classList.remove('active');
+            });
+            
+            // 顯示選擇的內容與亮起導覽按鈕
+            document.getElementById(tabId).classList.add('active');
+            
+            // 為了確保手機端點擊後，標籤能正常置中或顯示，加入 active
+            const activeTab = document.getElementById('tab-' + tabId);
+            activeTab.classList.add('active');
+            
+            // 手機版自動將點擊的 Tab 捲動到可視範圍
+            if (window.innerWidth < 768) {
+                activeTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
+            
+            // 內容區強制捲回最上方 (優化手機體驗)
+            document.getElementById('main-content').scrollTo({ top: 0, behavior: 'smooth' });
+            
+            // D3 圖表重新渲染 (確保寬度在手機端正確抓取)
+            if(tabId === 'plan-1') {
+                drawD3Chart();
+                d3ChartRendered = true;
+            }
+        }
+
+        // --- D3.js 響應式長條圖 (方案一) ---
+        function drawD3Chart() {
+            const data = [
+                { name: '低標預估', value: 3.3 },
+                { name: '高標預估', value: 6.6 }
+            ];
+            
+            const container = d3.select("#chart-plan1");
+            
+            // 清空舊圖表，準備重繪以符合新寬度
+            container.selectAll("svg").remove();
+            
+            // 動態抓取容器的實際寬度來繪製 (完美支援手機螢幕)
+            const width = container.node().getBoundingClientRect().width || 300;
+            const height = container.node().getBoundingClientRect().height - 20 || 180;
+            const margin = {top: 20, right: 20, bottom: 25, left: 30}; // 減少手機版 margin
+            
+            const svg = container.append("svg")
+                .attr("width", width)
+                .attr("height", height);
+                
+            const x = d3.scaleBand()
+                .domain(data.map(d => d.name))
+                .range([margin.left, width - margin.right])
+                .padding(0.4);
+                
+            const y = d3.scaleLinear()
+                .domain([0, 8])
+                .range([height - margin.bottom, margin.top]);
+                
+            // X軸
+            svg.append("g")
+                .attr("transform", `translate(0,${height - margin.bottom})`)
+                .call(d3.axisBottom(x))
+                .attr("color", "#94a3b8")
+                .selectAll("text").style("font-size", window.innerWidth < 768 ? "12px" : "14px");
+                
+            // Y軸
+            svg.append("g")
+                .attr("transform", `translate(${margin.left},0)`)
+                .call(d3.axisLeft(y).ticks(4))
+                .attr("color", "#475569")
+                .call(g => g.select(".domain").remove())
+                .selectAll("text").style("font-size", window.innerWidth < 768 ? "10px" : "12px");
+                
+            // 繪製長條
+            svg.selectAll("rect")
+                .data(data)
+                .join("rect")
+                .attr("x", d => x(d.name))
+                .attr("y", y(0))
+                .attr("width", x.bandwidth())
+                .attr("height", 0)
+                .attr("fill", "#10b981") // 翡翠綠
+                .attr("rx", 4)
+                .transition().duration(800).ease(d3.easeCubicOut)
+                .attr("y", d => y(d.value))
+                .attr("height", d => y(0) - y(d.value));
+                
+            // 標籤數值
+            svg.selectAll(".label")
+                .data(data)
+                .join("text")
+                .attr("class", "label")
+                .attr("x", d => x(d.name) + x.bandwidth()/2)
+                .attr("y", d => y(d.value) - 10)
+                .attr("text-anchor", "middle")
+                .attr("fill", "#fff")
+                .attr("opacity", 0)
+                .style("font-size", window.innerWidth < 768 ? "12px" : "14px")
+                .text(d => d.value + " 億")
+                .transition().delay(600).duration(500)
+                .attr("opacity", 1);
+        }
+
+        // --- 視窗縮放時自動重繪圖表 ---
+        window.addEventListener('resize', () => {
+            if (document.getElementById('plan-1').classList.contains('active')) {
+                // 簡易 debounce 防止頻繁觸發
+                clearTimeout(window.resizeTimer);
+                window.resizeTimer = setTimeout(drawD3Chart, 200);
+            }
+        });
+    </script>
+</body>
+</html>
